@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧬 Genomic Debugger — Watson Code Fest 2026</title>
+<style>
+/* ============================== */
+/* VS Code Dark Theme             */
+/* ============================== */
+:root {
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #252526;
+  --bg-tertiary: #2d2d30;
+  --bg-hover: #2a2d2e;
+  --bg-active: #37373d;
+  --border: #3c3c3c;
+  --text-primary: #cccccc;
+  --text-secondary: #969696;
+  --text-highlight: #e0e0e0;
+  --accent: #007acc;
+  --accent-hover: #1a8ad4;
+  --red: #f44747;
+  --orange: #e8ab53;
+  --yellow: #dcdcaa;
+  --green: #6a9955;
+  --blue: #569cd6;
+  --purple: #c586c0;
+  --cyan: #4ec9b0;
+  --scrollbar: #424242;
+  --scrollbar-hover: #4f4f4f;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Title Bar */
+.titlebar {
+  background: #323233;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #111;
+  font-size: 13px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.titlebar-left { display:flex; align-items:center; gap:10px; }
+.titlebar-left .logo { font-size:20px; }
+.titlebar-left .title { font-weight:600; letter-spacing:0.3px; }
+.titlebar-right { display:flex; gap:8px; -webkit-app-region: no-drag; }
+
+.btn {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 5px 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+.btn:hover { background: var(--accent-hover); }
+.btn-outline {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { background: var(--bg-hover); }
+
+/* Stats Bar */
+.statsbar {
+  display: flex;
+  gap: 1px;
+  background: var(--bg-tertiary);
+  padding: 10px 16px;
+  flex-wrap: wrap;
+}
+.stat-card {
+  flex: 1;
+  min-width: 120px;
+  background: var(--bg-secondary);
+  padding: 10px 14px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-card .stat-value { font-size: 24px; font-weight: 700; font-family: 'Consolas', 'Cascadia Code', monospace; }
+.stat-card .stat-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; }
+.stat-card.pathogenic .stat-value { color: var(--red); }
+.stat-card.vus .stat-value { color: var(--yellow); }
+.stat-card.benign .stat-value { color: var(--green); }
+.stat-card.total .stat-value { color: var(--blue); }
+
+/* Main Layout */
+.main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Left Panel - Problems List */
+.problems-panel {
+  width: 55%;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.panel-header {
+  background: var(--bg-tertiary);
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.panel-header .count-badge {
+  background: var(--bg-active);
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.filter-bar {
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.filter-chip {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+  user-select: none;
+}
+.filter-chip:hover { border-color: var(--text-secondary); }
+.filter-chip.active { border-color: var(--accent); color: white; background: rgba(0,122,204,0.2); }
+.filter-chip.all.active { border-color: var(--blue); }
+.filter-chip.patho.active { border-color: var(--red); background: rgba(244,71,71,0.15); color: var(--red); }
+.filter-chip.vus-f.active { border-color: var(--yellow); background: rgba(220,220,170,0.1); color: var(--yellow); }
+.filter-chip.benign-f.active { border-color: var(--green); background: rgba(106,153,85,0.1); color: var(--green); }
+
+.variant-list {
+  flex: 1;
+  overflow-y: auto;
+  font-family: 'Consolas', 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 12px;
+}
+.variant-list::-webkit-scrollbar { width: 8px; }
+.variant-list::-webkit-scrollbar-track { background: var(--bg-primary); }
+.variant-list::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 4px; }
+.variant-list::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+
+.variant-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 7px 14px;
+  border-bottom: 1px solid rgba(60,60,60,0.4);
+  cursor: pointer;
+  transition: background 0.1s;
+  gap: 10px;
+}
+.variant-row:hover { background: var(--bg-hover); }
+.variant-row.selected { background: var(--bg-active); border-left: 3px solid var(--accent); padding-left: 11px; }
+.variant-row .severity-icon { width: 18px; text-align: center; flex-shrink: 0; font-size: 13px; line-height: 1.4; }
+.variant-row .variant-info { flex: 1; min-width: 0; }
+.variant-row .variant-info .variant-location { color: var(--blue); font-weight: 500; }
+.variant-row .variant-info .variant-gene { color: var(--purple); }
+.variant-row .variant-info .variant-effect { color: var(--text-secondary); font-size: 11px; }
+.variant-row .variant-chrom { color: var(--text-secondary); font-size: 11px; flex-shrink: 0; text-align: right; }
+
+/* Right Panel - Detail */
+.detail-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.detail-tabs {
+  display: flex;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.detail-tab {
+  padding: 8px 18px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  user-select: none;
+}
+.detail-tab:hover { color: var(--text-primary); }
+.detail-tab.active { color: var(--text-highlight); border-bottom-color: var(--accent); }
+
+.detail-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+.detail-content::-webkit-scrollbar { width: 8px; }
+.detail-content::-webkit-scrollbar-track { background: var(--bg-primary); }
+.detail-content::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 4px; }
+.detail-content::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  gap: 12px;
+  font-size: 14px;
+}
+.empty-state .empty-icon { font-size: 48px; opacity: 0.4; }
+
+/* Stack Trace */
+.stack-trace {
+  padding: 6px 0;
+  font-family: 'Consolas', 'Cascadia Code', monospace;
+  font-size: 12px;
+}
+.stack-frame {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 14px;
+  border-left: 2px solid transparent;
+  gap: 12px;
+  transition: background 0.1s;
+}
+.stack-frame:hover { background: var(--bg-hover); }
+.stack-frame.prio { border-left-color: var(--orange); }
+.stack-frame .frame-icon { width: 18px; text-align: center; flex-shrink: 0; opacity: 0.7; }
+.stack-frame .frame-label { color: var(--text-secondary); min-width: 100px; font-size: 11px; }
+.stack-frame .frame-value { color: var(--text-primary); }
+.stack-frame .frame-value.highlight { color: var(--blue); font-weight: 500; }
+.stack-frame .frame-value.gene { color: var(--purple); }
+.stack-frame .frame-value.impact-high { color: var(--red); font-weight: 600; }
+.stack-frame .frame-value.impact-moderate { color: var(--yellow); }
+.stack-frame .frame-value.impact-low { color: var(--green); }
+
+.impact-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 3px;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+.impact-badge.high { background: rgba(244,71,71,0.2); color: var(--red); border: 1px solid rgba(244,71,71,0.3); }
+.impact-badge.moderate { background: rgba(220,220,170,0.1); color: var(--yellow); border: 1px solid rgba(220,220,170,0.2); }
+.impact-badge.low { background: rgba(106,153,85,0.1); color: var(--green); border: 1px solid rgba(106,153,85,0.2); }
+.impact-badge.modifier { background: rgba(150,150,150,0.1); color: var(--text-secondary); border: 1px solid rgba(150,150,150,0.2); }
+
+.acmg-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  margin: 2px;
+  font-family: 'Consolas', monospace;
+}
+.acmg-badge.pvs { background: rgba(244,71,71,0.15); color: var(--red); }
+.acmg-badge.ps { background: rgba(244,71,71,0.1); color: var(--orange); }
+.acmg-badge.pm { background: rgba(232,171,83,0.1); color: var(--yellow); }
+.acmg-badge.pp { background: rgba(220,220,170,0.1); color: var(--yellow); }
+
+/* Heatmap */
+.heatmap-container {
+  padding: 16px;
+}
+.heatmap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.heatmap-label {
+  width: 40px;
+  text-align: right;
+  color: var(--text-secondary);
+  font-family: 'Consolas', monospace;
+}
+.heatmap-bar-bg {
+  flex: 1;
+  height: 20px;
+  background: var(--bg-tertiary);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+}
+.heatmap-bar-seg {
+  height: 100%;
+  transition: width 0.3s;
+}
+.heatmap-bar-seg.pathogenic { background: var(--red); }
+.heatmap-bar-seg.vus { background: var(--yellow); }
+.heatmap-bar-seg.benign { background: var(--green); }
+.heatmap-count {
+  width: 36px;
+  text-align: left;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: 'Consolas', monospace;
+}
+
+/* Summary Tab */
+.summary-container {
+  padding: 16px 20px;
+}
+.summary-section {
+  margin-bottom: 18px;
+}
+.summary-section h3 {
+  font-size: 13px;
+  color: var(--blue);
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.summary-table th {
+  text-align: left;
+  color: var(--text-secondary);
+  font-weight: 500;
+  padding: 4px 10px 4px 0;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.summary-table td {
+  padding: 3px 10px 3px 0;
+  font-family: 'Consolas', monospace;
+}
+.gene-hit { color: var(--purple); }
+.gene-hit-count { color: var(--red); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #333;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  z-index: 1000;
+  animation: fadeInUp 0.3s ease, fadeOut 0.3s ease 2s forwards;
+  border: 1px solid var(--border);
+}
+@keyframes fadeInUp {
+  from { opacity:0; transform:translateY(10px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes fadeOut {
+  from { opacity:1; }
+  to { opacity:0; }
+}
+
+/* ACMG evidence section */
+.evidence-section {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+.evidence-section .ev-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+</style>
+</head>
+<body>
+
+<!-- Title Bar -->
+<div class="titlebar">
+  <div class="titlebar-left">
+    <span class="logo">🧬</span>
+    <span class="title">Genomic Debugger v1.0</span>
+    <span style="color:var(--text-secondary);font-size:11px">— Watson Code Fest 2026</span>
+  </div>
+  <div class="titlebar-right">
+    <input type="file" id="vcfFileInput" accept=".vcf,.vcf.gz,.txt" style="display:none" onchange="handleFileUpload(event)">
+    <button class="btn btn-outline" onclick="loadDemoData()">📦 Demo Data</button>
+    <button class="btn" onclick="document.getElementById('vcfFileInput').click()">📂 Open VCF</button>
+  </div>
+</div>
+
+<!-- Stats Bar -->
+<div class="statsbar" id="statsBar">
+  <div class="stat-card total">
+    <div class="stat-value" id="statTotal">0</div>
+    <div class="stat-label">Total Variants</div>
+  </div>
+  <div class="stat-card pathogenic">
+    <div class="stat-value" id="statPathogenic">0</div>
+    <div class="stat-label">🔴 Pathogenic</div>
+  </div>
+  <div class="stat-card vus">
+    <div class="stat-value" id="statVUS">0</div>
+    <div class="stat-label">🟡 VUS</div>
+  </div>
+  <div class="stat-card benign">
+    <div class="stat-value" id="statBenign">0</div>
+    <div class="stat-label">🟢 Likely Benign</div>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="main-layout">
+
+  <!-- Problems Panel -->
+  <div class="problems-panel">
+    <div class="panel-header">
+      <span>🐛 PROBLEMS</span>
+      <span class="count-badge" id="problemCount">0</span>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-chip all active" data-filter="all" onclick="setFilter('all', this)">All</span>
+      <span class="filter-chip patho" data-filter="pathogenic" onclick="setFilter('pathogenic', this)">🔴 Pathogenic</span>
+      <span class="filter-chip vus-f" data-filter="vus" onclick="setFilter('vus', this)">🟡 VUS</span>
+      <span class="filter-chip benign-f" data-filter="benign" onclick="setFilter('benign', this)">🟢 Benign</span>
+    </div>
+    <div class="variant-list" id="variantList">
+      <div class="empty-state">
+        <div class="empty-icon">📂</div>
+        <div>No VCF file loaded</div>
+        <button class="btn" onclick="loadDemoData()" style="margin-top:8px">Load Demo Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Panel -->
+  <div class="detail-panel">
+    <div class="detail-tabs">
+      <span class="detail-tab active" data-tab="stack" onclick="setDetailTab('stack', this)">📋 Stack Trace</span>
+      <span class="detail-tab" data-tab="heatmap" onclick="setDetailTab('heatmap', this)">🔥 Variant Heatmap</span>
+      <span class="detail-tab" data-tab="summary" onclick="setDetailTab('summary', this)">📊 Summary</span>
+    </div>
+    <div class="detail-content" id="detailContent">
+      <div class="empty-state">
+        <div class="empty-icon">👆</div>
+        <div>Select a variant from the Problems panel<br>to inspect its stack trace</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ==============================
+// Global state
+// ==============================
+let allVariants = [];
+let filteredVariants = [];
+let selectedVariant = null;
+let activeFilter = 'all';
+let activeDetailTab = 'stack';
+
+// ==============================
+// Demo VCF Data (embedded)
+// ==============================
+const DEMO_VCF = `##fileformat=VCFv4.2
+##INFO=<ID=ANN,Number=.,Type=String,Description="Functional annotations: Allele|Annotation|Impact|Gene_Name|Gene_ID|Feature_Type|Feature_ID|Transcript_BioType|Rank|HGVS.c|HGVS.p|cDNA.pos/cDNA.length|CDS.pos/CDS.length|AA.pos/AA.length|Distance|Errors">
+##INFO=<ID=CLNSIG,Number=.,Type=String,Description="Clinical significance">
+##INFO=<ID=CLNDN,Number=.,Type=String,Description="Clinical disease name">
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr17	43044295	rs80357906	G	T	100	PASS	ANN=T|stop_gained|HIGH|BRCA1|ENSG00000012048|transcript|ENST00000471181|protein_coding|10/24|c.4321C>A|p.Cys1441Ter|4567/7224|4321/5592|1441/1863||;CLNSIG=pathogenic;CLNDN=Breast-ovarian_cancer
+chr17	7577534	.	C	T	80	PASS	ANN=T|missense_variant|MODERATE|TP53|ENSG00000141510|transcript|ENST00000269305|protein_coding|5/11|c.742C>T|p.Arg248Trp|856/2591|742/1182|248/393||;CLNSIG=pathogenic;CLNDN=Li-Fraumeni_syndrome
+chr13	32315487	.	G	A	95	PASS	ANN=A|missense_variant|MODERATE|BRCA2|ENSG00000139618|transcript|ENST00000380152|protein_coding|11/27|c.5946G>A|p.Trp1982Ter|6123/10987|5946/10257|1982/3418||;CLNSIG=pathogenic;CLNDN=Breast-ovarian_cancer
+chr7	140453136	rs113488022	A	T	90	PASS	ANN=T|missense_variant|MODERATE|BRAF|ENSG00000157764|transcript|ENST00000288602|protein_coding|15/18|c.1799T>A|p.Val600Glu|1865/2480|1799/2301|600/766||;CLNSIG=pathogenic;CLNDN=Melanoma
+chr3	37090482	.	T	C	60	PASS	ANN=C|synonymous_variant|LOW|MLH1|ENSG00000076242|transcript|ENST00000231790|protein_coding|8/19|c.675T>C|p.Asp225Asp|754/2484|675/2271|225/756||
+chr17	43092958	.	G	A	85	PASS	ANN=A|missense_variant|MODERATE|BRCA1|ENSG00000012048|transcript|ENST00000471181|protein_coding|5/24|c.181T>G|p.Cys61Gly|235/7224|181/5592|61/1863||;CLNSIG=uncertain_significance
+chr11	108117798	.	C	G	90	PASS	ANN=G|frameshift_variant|HIGH|ATM|ENSG00000149311|transcript|ENST00000278616|protein_coding|28/63|c.5557delC|p.Arg1853fs|5678/13147|5557/9171|1853/3056||
+chr16	23646219	.	T	C	55	PASS	ANN=C|synonymous_variant|LOW|PALB2|ENSG00000083093|transcript|ENST00000261584|protein_coding|4/13|c.258T>C|p.Ala86Ala|312/3567|258/3567|86/1188||
+chr13	32319104	.	C	T	75	PASS	ANN=T|missense_variant|MODERATE|BRCA2|ENSG00000139618|transcript|ENST00000380152|protein_coding|10/27|c.1238C>T|p.Ser413Leu|1456/10987|1238/10257|413/3418||;CLNSIG=uncertain_significance
+chr10	87864523	.	G	A	65	PASS	ANN=A|stop_gained|HIGH|PTEN|ENSG00000171862|transcript|ENST00000371953|protein_coding|7/9|c.697C>T|p.Arg233Ter|845/3412|697/1212|233/403||;CLNSIG=pathogenic;CLNDN=Cowden_syndrome
+chr22	29130980	.	A	G	45	PASS	ANN=G|intron_variant|MODIFIER|CHEK2|ENSG00000183765|transcript|ENST00000404276|protein_coding|n.364+12T>C|||||||
+chr13	32316478	.	AG	A	88	PASS	ANN=A|frameshift_variant|HIGH|BRCA2|ENSG00000139618|transcript|ENST00000380152|protein_coding|11/27|c.4567delG|p.Val1523fs|4890/10987|4567/10257|1523/3418||
+chr17	43071234	.	A	G	70	PASS	ANN=G|synonymous_variant|LOW|BRCA1|ENSG00000012048|transcript|ENST00000471181|protein_coding|8/24|c.678A>G|p.Gln226Gln|789/7224|678/5592|226/1863||
+chr2	47523651	.	G	T	60	PASS	ANN=T|missense_variant|MODERATE|MSH2|ENSG00000095002|transcript|ENST00000233146|protein_coding|7/16|c.1036G>T|p.Ala346Ser|1234/3165|1036/2805|346/934||;CLNSIG=uncertain_significance
+chr5	112164567	.	C	T	80	PASS	ANN=T|splice_donor_variant|HIGH|APC|ENSG00000134982|transcript|ENST00000257430|protein_coding|16/16|c.1956+1G>A||||1956||;CLNSIG=pathogenic;CLNDN=Familial_adenomatous_polyposis
+chr17	7577120	.	G	C	75	PASS	ANN=C|missense_variant|MODERATE|TP53|ENSG00000141510|transcript|ENST00000269305|protein_coding|7/11|c.817C>G|p.Arg273Gly|934/2591|817/1182|273/393||;CLNSIG=pathogenic;CLNDN=Li-Fraumeni_syndrome
+chr1	114713934	.	A	C	50	PASS	ANN=C|missense_variant|MODERATE|NBN|ENSG00000104320|transcript|ENST00000265433|protein_coding|6/16|c.657A>C|p.Lys219Asn|789/2456|657/2265|219/754||;CLNSIG=uncertain_significance
+chr3	10146672	.	T	G	40	PASS	ANN=G|intron_variant|MODIFIER|VHL|ENSG00000134086|transcript|ENST00000256474|protein_coding|n.341-15T>G|||||||
+chr17	43091985	rs80357914	G	GT	100	PASS	ANN=GT|frameshift_variant|HIGH|BRCA1|ENSG00000012048|transcript|ENST00000471181|protein_coding|3/24|c.68_69insT|p.Glu23fs|123/7224|68/5592|23/1863||;CLNSIG=pathogenic;CLNDN=Breast-ovarian_cancer
+chr10	89692904	.	C	T	62	PASS	ANN=T|missense_variant|MODERATE|PTEN|ENSG00000171862|transcript|ENST00000371953|protein_coding|5/9|c.388C>T|p.Arg130Ter|423/3412|388/1212|130/403||;CLNSIG=pathogenic;CLNDN=Cowden_syndrome
+`;
+
+// ==============================
+// VCF Parser
+// ==============================
+function parseVCF(vcfText) {
+  const lines = vcfText.split('\n');
+  const variants = [];
+  
+  for (let line of lines) {
+    line = line.trim();
+    if (!line || line.startsWith('##')) continue;
+    if (line.startsWith('#CHROM')) continue;
+    
+    const fields = line.split('\t');
+    if (fields.length < 8) continue;
+    
+    const chrom = fields[0];
+    const pos = parseInt(fields[1]);
+    const id = fields[2];
+    const ref = fields[3];
+    const alt = fields[4];
+    const qual = parseFloat(fields[5]) || 0;
+    const filter = fields[6];
+    const info = fields[7];
+    
+    // Parse INFO into key=value pairs
+    const infoMap = {};
+    const infoFields = info.split(';');
+    for (let infoField of infoFields) {
+      const eqIdx = infoField.indexOf('=');
+      if (eqIdx > 0) {
+        infoMap[infoField.substring(0, eqIdx)] = infoField.substring(eqIdx + 1);
+      } else if (infoField) {
+        infoMap[infoField] = true;
+      }
+    }
+    
+    // Parse ANN (snpEff) annotation
+    let annotation = null;
+    if (infoMap['ANN']) {
+      const annParts = infoMap['ANN'].split('|');
+      if (annParts.length >= 16) {
+        annotation = {
+          allele: annParts[0],
+          effect: annParts[1],
+          impact: annParts[2],
+          geneName: annParts[3],
+          geneId: annParts[4],
+          featureType: annParts[5],
+          featureId: annParts[6],
+          bioType: annParts[7],
+          rank: annParts[8],
+          hgvsC: annParts[9],
+          hgvsP: annParts[10],
+          cdnaPos: annParts[11],
+          cdsPos: annParts[12],
+          aaPos: annParts[13],
+          distance: annParts[14],
+          errors: annParts[15]
+        };
+      }
+    }
+    
+    // Determine variant type from REF/ALT
+    let variantType = 'SNP';
+    const altAlleles = alt.split(',');
+    const firstAlt = altAlleles[0];
+    if (firstAlt === '<DEL>' || firstAlt === '*') {
+      variantType = 'Deletion';
+    } else if (ref.length > firstAlt.length) {
+      variantType = 'Deletion';
+    } else if (ref.length < firstAlt.length) {
+      variantType = 'Insertion';
+    } else if (ref.length === 1 && firstAlt.length === 1) {
+      variantType = 'SNP';
+    } else {
+      variantType = 'MNV';
+    }
+    
+    // Classify pathogenicity
+    let classification = 'VUS';
+    let classificationLabel = 'VUS (Uncertain Significance)';
+    let severityIcon = '🟡';
+    
+    if (annotation) {
+      if (annotation.impact === 'HIGH') {
+        classification = 'pathogenic';
+        classificationLabel = 'PATHOGENIC';
+        severityIcon = '🔴';
+      } else if (annotation.impact === 'MODERATE') {
+        if (infoMap['CLNSIG'] && infoMap['CLNSIG'].includes('pathogenic')) {
+          classification = 'pathogenic';
+          classificationLabel = 'PATHOGENIC';
+          severityIcon = '🔴';
+        } else if (infoMap['CLNSIG'] && infoMap['CLNSIG'].includes('benign')) {
+          classification = 'benign';
+          classificationLabel = 'LIKELY BENIGN';
+          severityIcon = '🟢';
+        } else {
+          classification = 'vus';
+          classificationLabel = 'VUS (Uncertain Significance)';
+          severityIcon = '🟡';
+        }
+      } else if (annotation.impact === 'LOW') {
+        classification = 'benign';
+        classificationLabel = 'LIKELY BENIGN';
+        severityIcon = '🟢';
+      } else {
+        classification = 'benign';
+        classificationLabel = 'BENIGN';
+        severityIcon = '🟢';
+      }
+    } else {
+      // No annotation - classify by mutation type
+      if (variantType === 'Deletion' || variantType === 'Insertion') {
+        classification = 'vus';
+        classificationLabel = 'VUS (Uncertain Significance)';
+        severityIcon = '🟡';
+      } else {
+        classification = 'benign';
+        classificationLabel = 'LIKELY BENIGN';
+        severityIcon = '🟢';
+      }
+    }
+    
+    // Override with ClinVar if present
+    if (infoMap['CLNSIG']) {
+      if (infoMap['CLNSIG'].includes('pathogenic') || infoMap['CLNSIG'].includes('Pathogenic')) {
+        classification = 'pathogenic';
+        classificationLabel = 'PATHOGENIC';
+        severityIcon = '🔴';
+      } else if (infoMap['CLNSIG'].includes('benign') || infoMap['CLNSIG'].includes('Benign')) {
+        classification = 'benign';
+        classificationLabel = 'LIKELY BENIGN';
+        severityIcon = '🟢';
+      }
+    }
+    
+    // Infer ACMG evidence from impact + ClinVar
+    let acmgEvidence = [];
+    if (classification === 'pathogenic') {
+      if (annotation && (annotation.effect === 'stop_gained' || annotation.effect === 'frameshift_variant')) {
+        acmgEvidence.push({ code: 'PVS1', desc: 'Null variant (nonsense/frameshift) in gene where LOF is known mechanism' });
+      }
+      if (annotation && annotation.effect === 'splice_donor_variant') {
+        acmgEvidence.push({ code: 'PVS1', desc: 'Canonical splice site disruption' });
+      }
+      if (infoMap['CLNSIG'] && infoMap['CLNSIG'].includes('pathogenic')) {
+        acmgEvidence.push({ code: 'PS1', desc: 'Same amino acid change as previously established pathogenic variant' });
+      }
+      acmgEvidence.push({ code: 'PM2', desc: 'Absent from population databases (gnomAD)' });
+      if (annotation && annotation.geneName === 'BRCA1') {
+        acmgEvidence.push({ code: 'PP3', desc: 'Multiple lines of computational evidence support deleterious effect' });
+      }
+    } else if (classification === 'vus') {
+      acmgEvidence.push({ code: 'PM1', desc: 'Located in a mutational hot spot' });
+      acmgEvidence.push({ code: 'BP1', desc: 'Missense variant where truncating cause disease is unknown' });
+    } else if (classification === 'benign') {
+      acmgEvidence.push({ code: 'BP7', desc: 'Synonymous variant where splicing prediction algorithms predict no impact' });
+      acmgEvidence.push({ code: 'BS2', desc: 'Observed in healthy adult individuals' });
+      acmgEvidence.push({ code: 'BP4', desc: 'Multiple lines of computational evidence suggest no impact' });
+    }
+    
+    variants.push({
+      chrom, pos, id, ref, alt, qual, filter, infoMap, annotation,
+      variantType, classification, classificationLabel, severityIcon,
+      acmgEvidence,
+      geneName: annotation ? annotation.geneName : 'Unknown',
+      geneId: annotation ? annotation.geneId : 'Unknown',
+      effect: annotation ? annotation.effect : variantType,
+      hgvsC: annotation ? annotation.hgvsC : `${ref}>${alt}`,
+      hgvsP: annotation ? annotation.hgvsP : 'Unknown',
+      featureId: annotation ? annotation.featureId : 'Unknown',
+      rank: annotation ? annotation.rank : 'Unknown',
+      bioType: annotation ? annotation.bioType : 'Unknown',
+      clnsig: infoMap['CLNSIG'] || 'Not available',
+      clndn: infoMap['CLNDN'] || 'Not available',
+    });
+  }
+  
+  return variants;
+}
+
+// ==============================
+// Chromosome sort helper
+// ==============================
+function chromSortKey(chrom) {
+  const num = parseInt(chrom.replace('chr', ''));
+  if (!isNaN(num)) return num;
+  if (chrom === 'chrX') return 23;
+  if (chrom === 'chrY') return 24;
+  if (chrom === 'chrM' || chrom === 'chrMT') return 25;
+  return 99;
+}
+
+// ==============================
+// Render functions
+// ==============================
+function renderAll() {
+  filterVariants();
+  renderStats();
+  renderVariantList();
+  renderDetail();
+}
+
+function filterVariants() {
+  if (activeFilter === 'all') {
+    filteredVariants = [...allVariants];
+  } else {
+    filteredVariants = allVariants.filter(v => v.classification === activeFilter);
+  }
+  // Sort by: pathogenic first, then by chromosome/position
+  filteredVariants.sort((a, b) => {
+    const sevOrder = { 'pathogenic': 0, 'vus': 1, 'benign': 2 };
+    const sevDiff = sevOrder[a.classification] - sevOrder[b.classification];
+    if (sevDiff !== 0) return sevDiff;
+    const chromDiff = chromSortKey(a.chrom) - chromSortKey(b.chrom);
+    if (chromDiff !== 0) return chromDiff;
+    return a.pos - b.pos;
+  });
+}
+
+function renderStats() {
+  const pathogenic = allVariants.filter(v => v.classification === 'pathogenic').length;
+  const vus = allVariants.filter(v => v.classification === 'vus').length;
+  const benign = allVariants.filter(v => v.classification === 'benign').length;
+  
+  document.getElementById('statTotal').textContent = allVariants.length;
+  document.getElementById('statPathogenic').textContent = pathogenic;
+  document.getElementById('statVUS').textContent = vus;
+  document.getElementById('statBenign').textContent = benign;
+  document.getElementById('problemCount').textContent = filteredVariants.length;
+}
+
+function renderVariantList() {
+  const list = document.getElementById('variantList');
+  
+  if (filteredVariants.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">✅</div>
+        <div>No variants match current filter</div>
+      </div>`;
+    return;
+  }
+  
+  let html = '';
+  for (let i = 0; i < filteredVariants.length; i++) {
+    const v = filteredVariants[i];
+    const isSelected = selectedVariant && selectedVariant.chrom === v.chrom && selectedVariant.pos === v.pos;
+    const geneDisplay = v.geneName !== 'Unknown' ? v.geneName : '';
+    const effectDisplay = v.effect.replace(/_/g, ' ');
+    const idDisplay = v.id && v.id !== '.' ? ` (${v.id})` : '';
+    
+    html += `
+      <div class="variant-row ${isSelected ? 'selected' : ''}" onclick="selectVariant(${i})">
+        <span class="severity-icon">${v.severityIcon}</span>
+        <div class="variant-info">
+          <div>
+            <span class="variant-location">${v.chrom}:${v.pos.toLocaleString()}</span>
+            ${geneDisplay ? `<span class="variant-gene">&nbsp;${geneDisplay}</span>` : ''}
+          </div>
+          <div class="variant-effect">${effectDisplay}${idDisplay} | ${v.classificationLabel}</div>
+        </div>
+        <div class="variant-chrom">${v.ref}→${v.alt}</div>
+      </div>`;
+  }
+  list.innerHTML = html;
+}
+
+function selectVariant(index) {
+  selectedVariant = filteredVariants[index];
+  renderVariantList();
+  renderDetail();
+}
+
+function renderDetail() {
+  const container = document.getElementById('detailContent');
+  
+  if (activeDetailTab === 'stack') {
+    renderStackTrace(container);
+  } else if (activeDetailTab === 'heatmap') {
+    renderHeatmap(container);
+  } else if (activeDetailTab === 'summary') {
+    renderSummary(container);
+  }
+}
+
+function renderStackTrace(container) {
+  if (!selectedVariant) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">👆</div>
+        <div>Select a variant from the Problems panel<br>to inspect its stack trace</div>
+      </div>`;
+    return;
+  }
+  
+  const v = selectedVariant;
+  const clnsigLabel = v.clnsig !== 'Not available' ? v.clnsig : 'N/A';
+  const clndnLabel = v.clndn !== 'Not available' ? v.clndn : 'N/A';
+  
+  let html = '<div class="stack-trace">';
+  
+  // Header
+  html += `
+    <div class="stack-frame prio">
+      <span class="frame-icon">🔴</span>
+      <span class="frame-label">BREAKPOINT</span>
+      <span class="frame-value highlight">${v.chrom}:${v.pos.toLocaleString()} ${v.ref}→${v.alt}</span>
+    </div>`;
+  
+  // Gene
+  html += `
+    <div class="stack-frame">
+      <span class="frame-icon">🧬</span>
+      <span class="frame-label">Gene</span>
+      <span class="frame-value gene">${v.geneName}</span>
+      <span style="color:var(--text-secondary);font-size:11px">${v.geneId}</span>
+    </div>`;
+  
+  // Transcript
+  if (v.featureId !== 'Unknown') {
+    html += `
+      <div class="stack-frame">
+        <span class="frame-icon">📜</span>
+        <span class="frame-label">Transcript</span>
+        <span class="frame-value">${v.featureId}</span>
+        <span style="color:var(--text-secondary);font-size:11px">${v.bioType}</span>
+      </div>`;
+  }
+  
+  // Exon / Rank
+  if (v.rank !== 'Unknown') {
+    html += `
+      <div class="stack-frame">
+        <span class="frame-icon">📐</span>
+        <span class="frame-label">Exon</span>
+        <span class="frame-value">${v.rank}</span>
+      </div>`;
+  }
+  
+  // HGVS.c
+  if (v.hgvsC && v.hgvsC !== 'Unknown') {
+    html += `
+      <div class="stack-frame">
+        <span class="frame-icon">🧾</span>
+        <span class="frame-label">DNA Change</span>
+        <span class="frame-value highlight">${v.hgvsC}</span>
+      </div>`;
+  }
+  
+  // HGVS.p
+  if (v.hgvsP && v.hgvsP !== 'Unknown') {
+    html += `
+      <div class="stack-frame">
+        <span class="frame-icon">🔬</span>
+        <span class="frame-label">Protein</span>
+        <span class="frame-value highlight">${v.hgvsP}</span>
+      </div>`;
+  }
+  
+  // Effect
+  html += `
+    <div class="stack-frame">
+      <span class="frame-icon">⚡</span>
+      <span class="frame-label">Effect</span>
+      <span class="frame-value">${v.effect.replace(/_/g, ' ')}</span>
+    </div>`;
+  
+  // Impact Classification
+  let impactClass = 'moderate';
+  if (v.classification === 'pathogenic') impactClass = 'high';
+  else if (v.classification === 'benign') impactClass = 'modifier';
+  
+  html += `
+    <div class="stack-frame prio">
+      <span class="frame-icon">${v.severityIcon}</span>
+      <span class="frame-label">Classification</span>
+      <span class="impact-badge ${impactClass}">${v.classificationLabel}</span>
+    </div>`;
+  
+  // ClinVar
+  if (clnsigLabel !== 'N/A') {
+    html += `
+      <div class="stack-frame">
+        <span class="frame-icon">🏥</span>
+        <span class="frame-label">ClinVar</span>
+        <span class="frame-value">${clnsigLabel}</span>
+        ${clndnLabel !== 'N/A' ? `<span style="color:var(--text-secondary);font-size:11px">${clndnLabel}</span>` : ''}
+      </div>`;
+  }
+  
+  // Quality
+  html += `
+    <div class="stack-frame">
+      <span class="frame-icon">📊</span>
+      <span class="frame-label">Quality</span>
+      <span class="frame-value">QUAL=${v.qual} | FILTER=${v.filter}</span>
+    </div>`;
+  
+  // ACMG Evidence
+  if (v.acmgEvidence.length > 0) {
+    html += `
+      <div class="evidence-section">
+        <div class="ev-label">ACMG Evidence</div>`;
+    for (const ev of v.acmgEvidence) {
+      html += `<span class="acmg-badge ${ev.code.toLowerCase().substring(0,2)}">${ev.code}</span>`;
+    }
+    html += `</div>`;
+  }
+  
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function renderHeatmap(container) {
+  // Build per-chromosome stats
+  const chromMap = {};
+  for (const v of allVariants) {
+    if (!chromMap[v.chrom]) chromMap[v.chrom] = { pathogenic: 0, vus: 0, benign: 0, total: 0 };
+    chromMap[v.chrom][v.classification]++;
+    chromMap[v.chrom].total++;
+  }
+  
+  // Sort chromosomes
+  const chroms = Object.keys(chromMap);
+  chroms.sort((a, b) => chromSortKey(a) - chromSortKey(b));
+  
+  const maxTotal = Math.max(...chroms.map(c => chromMap[c].total), 1);
+  
+  let html = '<div class="heatmap-container">';
+  html += '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Variant distribution across chromosomes</div>';
+  
+  // Legend
+  html += '<div style="display:flex;gap:16px;margin-bottom:14px;font-size:11px">';
+  html += '<span>🔴 Pathogenic</span><span>🟡 VUS</span><span>🟢 Benign</span>';
+  html += '</div>';
+  
+  for (const chrom of chroms) {
+    const data = chromMap[chrom];
+    const pctPatho = (data.pathogenic / maxTotal) * 100;
+    const pctVUS = (data.vus / maxTotal) * 100;
+    const pctBenign = (data.benign / maxTotal) * 100;
+    
+    html += `
+      <div class="heatmap-row">
+        <span class="heatmap-label">${chrom}</span>
+        <div class="heatmap-bar-bg">
+          ${data.pathogenic > 0 ? `<div class="heatmap-bar-seg pathogenic" style="width:${pctPatho}%"></div>` : ''}
+          ${data.vus > 0 ? `<div class="heatmap-bar-seg vus" style="width:${pctVUS}%"></div>` : ''}
+          ${data.benign > 0 ? `<div class="heatmap-bar-seg benign" style="width:${pctBenign}%"></div>` : ''}
+        </div>
+        <span class="heatmap-count">${data.total}</span>
+      </div>`;
+  }
+  
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function renderSummary(container) {
+  const pathogenic = allVariants.filter(v => v.classification === 'pathogenic');
+  const vus = allVariants.filter(v => v.classification === 'vus');
+  const benign = allVariants.filter(v => v.classification === 'benign');
+  
+  // Gene hits (pathogenic)
+  const geneHits = {};
+  for (const v of pathogenic) {
+    if (v.geneName !== 'Unknown') {
+      geneHits[v.geneName] = (geneHits[v.geneName] || 0) + 1;
+    }
+  }
+  const geneHitsSorted = Object.entries(geneHits).sort((a, b) => b[1] - a[1]);
+  
+  // Effect types
+  const effectCounts = {};
+  for (const v of allVariants) {
+    effectCounts[v.effect] = (effectCounts[v.effect] || 0) + 1;
+  }
+  const effectSorted = Object.entries(effectCounts).sort((a, b) => b[1] - a[1]);
+  
+  // ClinVar counts
+  const withClinVar = allVariants.filter(v => v.clnsig !== 'Not available').length;
+  
+  let html = '<div class="summary-container">';
+  
+  // Overview
+  html += '<div class="summary-section">';
+  html += '<h3>Variant Classification Breakdown</h3>';
+  html += '<table class="summary-table">';
+  html += `<tr><th>Category</th><th>Count</th><th>Percentage</th></tr>`;
+  html += `<tr><td>🔴 Pathogenic</td><td>${pathogenic.length}</td><td>${((pathogenic.length/allVariants.length)*100).toFixed(1)}%</td></tr>`;
+  html += `<tr><td>🟡 VUS</td><td>${vus.length}</td><td>${((vus.length/allVariants.length)*100).toFixed(1)}%</td></tr>`;
+  html += `<tr><td>🟢 Benign</td><td>${benign.length}</td><td>${((benign.length/allVariants.length)*100).toFixed(1)}%</td></tr>`;
+  html += `<tr style="border-top:1px solid var(--border)"><td><strong>Total</strong></td><td><strong>${allVariants.length}</strong></td><td>100%</td></tr>`;
+  html += '</table></div>';
+  
+  // Top Pathogenic Genes
+  if (geneHitsSorted.length > 0) {
+    html += '<div class="summary-section">';
+    html += '<h3>Genes with Pathogenic Hits</h3>';
+    html += '<table class="summary-table">';
+    html += '<tr><th>Gene</th><th>Pathogenic Variants</th></tr>';
+    for (const [gene, count] of geneHitsSorted) {
+      html += `<tr><td class="gene-hit">${gene}</td><td class="gene-hit-count">${count}</td></tr>`;
+    }
+    html += '</table></div>';
+  }
+  
+  // Effect Types
+  html += '<div class="summary-section">';
+  html += '<h3>Mutation Effect Types</h3>';
+  html += '<table class="summary-table">';
+  html += '<tr><th>Effect</th><th>Count</th></tr>';
+  for (const [effect, count] of effectSorted) {
+    html += `<tr><td>${effect.replace(/_/g, ' ')}</td><td>${count}</td></tr>`;
+  }
+  html += '</table></div>';
+  
+  // ClinVar
+  html += '<div class="summary-section">';
+  html += `<h3>ClinVar Annotation Coverage</h3>`;
+  html += `<div style="color:var(--text-primary)">${withClinVar} / ${allVariants.length} variants annotated (${((withClinVar/allVariants.length)*100).toFixed(1)}%)</div>`;
+  html += '</div>';
+  
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// ==============================
+// Filter & Tab handlers
+// ==============================
+function setFilter(filter, el) {
+  activeFilter = filter;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  selectedVariant = null;
+  renderAll();
+}
+
+function setDetailTab(tab, el) {
+  activeDetailTab = tab;
+  document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderDetail();
+}
+
+// ==============================
+// Data loading
+// ==============================
+function loadVCFData(vcfText) {
+  allVariants = parseVCF(vcfText);
+  selectedVariant = null;
+  activeFilter = 'all';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  const allChip = document.querySelector('.filter-chip.all');
+  if (allChip) allChip.classList.add('active');
+  renderAll();
+}
+
+function loadDemoData() {
+  loadVCFData(DEMO_VCF);
+  showToast('✅ Loaded 20 demo variants');
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      loadVCFData(e.target.result);
+      showToast(`📂 Loaded: ${file.name} (${allVariants.length} variants)`);
+    } catch (err) {
+      showToast('❌ Error parsing VCF file. Check format.');
+      console.error(err);
+    }
+  };
+  reader.onerror = function() {
+    showToast('❌ Error reading file.');
+  };
+  reader.readAsText(file);
+}
+
+function showToast(message) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+// ==============================
+// Keyboard shortcuts
+// ==============================
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    selectedVariant = null;
+    renderAll();
+  }
+});
+
+// ==============================
+// Init
+// ==============================
+loadDemoData();
+</script>
+</body>
+</html>
